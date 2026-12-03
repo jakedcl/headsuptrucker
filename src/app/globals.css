@@ -203,7 +203,7 @@ h1,h2,p{margin-top:0}
   grid-template-columns:1fr auto;
   align-items:center;
   padding:16px 18px 18px;
-  margin:42px auto 36px;
+  margin:0 auto 36px;
   box-shadow:0 0 0 3px var(--sign),8px 8px 0 #00000088;
   animation:sign-settle .7s ease both;
 }
@@ -661,12 +661,12 @@ h1,h2,p{margin-top:0}
 
 @media(min-width:1500px){
   .start-screen{padding-top:72px}
-  .example-posting{margin-top:56px;margin-bottom:48px}
+  .example-posting{margin-top:0;margin-bottom:48px}
 }
 @media(max-width:1050px){
   .start-screen{padding:40px 5vw 0;gap:5vw}
   .start-guide{padding:22px}
-  .example-posting{padding:14px;margin-top:36px}
+  .example-posting{padding:14px;margin-top:0}
   .example-posting strong{font-size:56px}
   .posting-arrow{font-size:42px}
   .explorer{grid-template-columns:300px minmax(0,1fr)}
@@ -700,9 +700,9 @@ h1,h2,p{margin-top:0}
   .start-guide{width:100%;min-height:0;padding:16px;margin-bottom:16px;box-shadow:6px 6px 0 var(--sign)}
   .guide-top .eyebrow{font-size:10px}
   .guide-index{display:none}
-  .example-posting{margin:16px auto 12px;max-width:200px;padding:10px 12px;border-width:4px;box-shadow:none;transform:none}
-  .example-posting strong{font-size:36px}
-  .posting-arrow{font-size:28px;margin-left:6px}
+  .example-posting{margin:0 auto 20px;max-width:none;padding:14px 16px;border-width:4px;box-shadow:none;transform:none}
+  .example-posting strong{font-size:64px}
+  .posting-arrow{font-size:48px;margin-left:6px}
   .guide-caption h2{font-size:24px;margin:10px 0 8px}
   .guide-caption p{max-width:none;font-size:13px;line-height:1.45}
   .start-footer{flex-direction:column;gap:6px;font-size:10px;padding:14px 0 20px}
