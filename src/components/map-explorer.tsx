@@ -16,9 +16,9 @@ import {
   loadConflict,
   parseWeightParam,
   parseWidthParam,
-  widthConflict,
   type VehicleProfile,
 } from "@/lib/vehicle-profile";
+import { crossingLimitConflict } from "@/lib/truck-time-restriction";
 import { annotateFacilities, evaluateFacilityProps } from "@/lib/facilities";
 import {
   clearancesFromPoints,
@@ -322,7 +322,7 @@ export function MapExplorer() {
     }> = [
       { need: awareness.roadFeatures, have: Boolean(roadFeaturesData), url: "/data/road-features-nyc.geojson", label: "Road features", set: setRoadFeaturesData },
       { need: awareness.roadFeatures, have: Boolean(roadLabelsData), url: "/data/road-labels-nyc.geojson", label: "Road labels", set: setRoadLabelsData },
-      { need: awareness.crossingLimits || vehicle.widthInches !== null, have: Boolean(crossingLimitsRaw), url: "/data/crossing-limits-nyc.geojson", label: "Crossing limits", set: setCrossingLimitsRaw },
+      { need: awareness.crossingLimits || vehicle.widthInches !== null || vehicle.commercial, have: Boolean(crossingLimitsRaw), url: "/data/crossing-limits-nyc.geojson", label: "Crossing limits", set: setCrossingLimitsRaw },
     ];
     const pending = jobs.filter(j => j.need && !j.have);
     if (pending.length === 0) return;
@@ -347,6 +347,7 @@ export function MapExplorer() {
     awareness.roadFeatures,
     awareness.crossingLimits,
     vehicle.widthInches,
+    vehicle.commercial,
     roadFeaturesData,
     roadLabelsData,
     crossingLimitsRaw,
@@ -400,14 +401,18 @@ export function MapExplorer() {
         ...f,
         properties: {
           ...f.properties,
-          conflict: widthConflict(
+          conflict: crossingLimitConflict(
+            {
+              noThroughTrucksDaytime: Boolean(f.properties?.noThroughTrucksDaytime),
+              restrictionText: typeof f.properties?.restrictionText === "string" ? f.properties.restrictionText : null,
+            },
+            vehicle,
             typeof f.properties?.widthInches === "number" ? f.properties.widthInches : null,
-            vehicle.widthInches,
           ),
         },
       })),
     };
-  }, [crossingLimitsRaw, vehicle.widthInches]);
+  }, [crossingLimitsRaw, vehicle]);
 
   const activeAwareness: AwarenessLayers = {
     ...awareness,

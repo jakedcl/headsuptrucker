@@ -6,6 +6,12 @@
  * we treat those dimensions as OK (unknown ≠ fail).
  */
 
+import {
+  formatTruckTimeWindow,
+  isTimeRestrictionActive,
+  resolveTruckTimeWindow,
+} from "@/lib/truck-time-restriction";
+
 export type FacilityKind = "bridge" | "tunnel" | "parkway" | "underpass" | "road";
 
 export type LimitStatus = "danger" | "caution" | "ok" | "unknown";
@@ -30,6 +36,13 @@ export type FacilityLimits = {
   noTrucksLower?: boolean;
   noHazmat?: boolean;
   restrictionNote?: string | null;
+  /** NYCDOT-style no-through-trucks during posted daytime hours. */
+  daytimeNoThroughTrucks?: boolean;
+};
+
+export type EvaluateFacilityOptions = {
+  /** Clock used for time-of-day truck rules (tests may override). */
+  now?: Date;
 };
 
 export type VehicleForStatus = {
@@ -78,6 +91,7 @@ export function effectiveHeightLimit(facility: FacilityLimits): number | null {
 export function evaluateFacility(
   facility: FacilityLimits,
   vehicle: VehicleForStatus,
+  options?: EvaluateFacilityOptions,
 ): FacilityEvaluation {
   const reasons: StatusReason[] = [];
   const heightLimit = effectiveHeightLimit(facility);
@@ -223,6 +237,39 @@ export function evaluateFacility(
       status: "caution",
       label: "Lower level",
       detail: "No trucks on the lower level — use upper where allowed.",
+    });
+  }
+
+  const truckTimeWindow = resolveTruckTimeWindow({
+    daytimeNoThroughTrucks: facility.daytimeNoThroughTrucks,
+    restrictionNote: facility.restrictionNote,
+  });
+  if (truckTimeWindow && vehicle.commercial) {
+    const active = isTimeRestrictionActive(truckTimeWindow, options?.now ?? new Date());
+    const hours = formatTruckTimeWindow(truckTimeWindow);
+    if (active) {
+      reasons.push({
+        dimension: "access",
+        status: "danger",
+        label: "Through trucks",
+        detail:
+          facility.restrictionNote?.trim() ||
+          `No through trucks during posted hours (${hours}).`,
+      });
+    } else {
+      reasons.push({
+        dimension: "access",
+        status: "caution",
+        label: "Through trucks",
+        detail: `Outside posted ban hours now — restriction applies ${hours}.`,
+      });
+    }
+  } else if (truckTimeWindow && !vehicle.commercial) {
+    reasons.push({
+      dimension: "access",
+      status: "ok",
+      label: "Through trucks",
+      detail: `Through-truck time ban (${formatTruckTimeWindow(truckTimeWindow)}) — not applicable if you are not commercial.`,
     });
   }
 

@@ -25,6 +25,7 @@ export function toFacilityLimits(props: Record<string, unknown>): FacilityLimits
     noTrucksLower: bool(props.noTrucksLower),
     noHazmat: bool(props.noHazmat),
     restrictionNote: (props.restrictionNote as string) || null,
+    daytimeNoThroughTrucks: bool(props.daytimeNoThroughTrucks),
   };
 }
 

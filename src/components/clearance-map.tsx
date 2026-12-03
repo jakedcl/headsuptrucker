@@ -262,7 +262,8 @@ function addOverlayLayers(map: MapInstance) {
         "line-color": [
           "case",
           ["==", ["get", "conflict"], "danger"], "#b91c1c",
-          "#ea580c",
+          ["==", ["get", "conflict"], "caution"], "#ea580c",
+          "#c2410c",
         ],
         "line-width": ["interpolate", ["linear"], ["zoom"], 10, 2.5, 14, 6],
         "line-opacity": 0.85,

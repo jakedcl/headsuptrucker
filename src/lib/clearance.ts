@@ -8,7 +8,9 @@ const SHORT_ROUTE = /^(I\d+[A-Z]?|NY\d+[A-Z]?|US\d+[A-Z]?)$/i;
 const REFERENCE_MARKER = /^[0-9]{2,4}[A-Z][0-9A-Z]{6,}$/i;
 
 export function getClearanceSeverity(clearance: number, vehicle: number): Severity {
-  if (!Number.isFinite(clearance) || !Number.isFinite(vehicle) || clearance <= 0 || vehicle <= 0) throw new Error("Heights must be positive numbers.");
+  if (!Number.isFinite(clearance) || !Number.isFinite(vehicle) || clearance <= 0 || vehicle <= 0) {
+    return "danger";
+  }
   const margin = clearance - vehicle;
   return margin <= 0 ? "danger" : margin <= 12 ? "caution" : "clear";
 }
