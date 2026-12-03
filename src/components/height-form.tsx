@@ -52,6 +52,15 @@ export function HeightForm({
         Commercial / truck plates
       </label>
     ) : null}
-    <button className="primary" type="submit">{compact ? "Update height" : "Check clearances"}<span aria-hidden="true">↗</span></button>
+    {compact ? (
+      <button className="primary" type="submit">Update height<span aria-hidden="true">↗</span></button>
+    ) : (
+      <button className="go-button" type="submit" aria-label="Check clearances">
+        <span className="go-text" aria-hidden="true">GO</span>
+        <svg className="go-arrow" viewBox="0 0 100 80" aria-hidden="true" focusable="false">
+          <path d="M8 26 Q8 18 16 18 H48 V10 Q48 2 55 7 L94 36 Q101 40 94 44 L55 73 Q48 78 48 70 V62 H16 Q8 62 8 54 Z" />
+        </svg>
+      </button>
+    )}
   </form>;
 }
