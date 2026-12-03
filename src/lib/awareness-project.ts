@@ -162,6 +162,7 @@ function facilityProps(p: AwarenessProperties) {
     noTrucksLower: Boolean(p.access.noTrucksLower),
     noHazmat: Boolean(p.access.hazmatBanned),
     restrictionNote: p.access.restriction ?? null,
+    daytimeNoThroughTrucks: Boolean(p.extras?.daytimeNoThroughTrucks),
     geometryRole: p.geometryRole,
     state: p.state,
     county: p.county ?? null,

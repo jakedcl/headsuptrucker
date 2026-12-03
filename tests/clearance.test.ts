@@ -14,7 +14,10 @@ test("height parsing rejects blanks, fractional values, overflow, and invalid UR
   assert.equal(parseHeightParam("108"), 108);
   assert.equal(parseHeightParam("162"), 162);
   assert.equal(formatHeight(107), "8′ 11″");
-  assert.throws(() => getClearanceSeverity(NaN, 108));
+  assert.equal(getClearanceSeverity(NaN, 108), "danger");
+  assert.equal(getClearanceSeverity(120, 0), "danger");
+  assert.equal(getClearanceSeverity(0, 108), "danger");
+  assert.equal(getClearanceSeverity(-1, 108), "danger");
 });
 test("heights over 13′6″ are oversized, not a generic parse error", () => {
   assert.equal(isOversizedHeight("13", "6"), false);
