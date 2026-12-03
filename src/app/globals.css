@@ -183,7 +183,6 @@ h1,h2,p{margin-top:0}
   color:#f5f5f5;
   padding:28px 30px 32px;
   align-self:start;
-  min-height:560px;
   position:relative;
   border:var(--border-sign);
   border-radius:var(--radius-sign);
@@ -662,12 +661,11 @@ h1,h2,p{margin-top:0}
 
 @media(min-width:1500px){
   .start-screen{padding-top:72px}
-  .start-guide{min-height:620px}
   .example-posting{margin-top:56px;margin-bottom:48px}
 }
 @media(max-width:1050px){
   .start-screen{padding:40px 5vw 0;gap:5vw}
-  .start-guide{padding:22px;min-height:520px}
+  .start-guide{padding:22px}
   .example-posting{padding:14px;margin-top:36px}
   .example-posting strong{font-size:56px}
   .posting-arrow{font-size:42px}
