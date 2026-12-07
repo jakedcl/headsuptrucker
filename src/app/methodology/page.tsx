@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { SiteHeader } from "@/components/site-header";
 import metadata from "../../../public/data/metadata.json";
+import { formatStateRefreshLine } from "@/lib/source-freshness";
 
 export default function Methodology() {
   return <>
@@ -58,8 +59,11 @@ export default function Methodology() {
           the list leads with a readable crossing or location from the same record; the original name stays in the record details.
         </p>
         <p>
-          Agency sources are audited and refreshed weekly via an automated pipeline with circuit breakers against truncated feeds. Source downloaded: {metadata.retrievedAt.slice(0, 10)}. Layer update:{" "}
-          {metadata.sourceUpdatedAt?.slice(0, 10) || "not supplied"}. A layer refresh is not the date each sign was inspected.
+          Agency sources are refreshed weekly when upstream feeds respond. When a feed is down, the last good snapshot stays on the map and the run continues for the other states.
+          {formatStateRefreshLine(metadata.sourceLastUpdated)
+            ? ` Layer refresh dates: ${formatStateRefreshLine(metadata.sourceLastUpdated)}.`
+            : ` Latest snapshot: ${metadata.retrievedAt.slice(0, 10)}.`}{" "}
+          A layer refresh is when we copied agency data — not the date each sign was inspected.
         </p>
       </section>
       <section>

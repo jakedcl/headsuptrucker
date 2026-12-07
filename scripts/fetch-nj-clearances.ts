@@ -4,32 +4,38 @@
  * 2) OpenStreetMap maxheight tags for New Jersey (Overpass)
  *
  * Writes data/raw/nj-truck-map-bridges.geojson + data/raw/osm-nj-maxheight.json
- * then updates manifest hashes for those files only (does not re-fetch NY/CT).
+ * on success only, then updates manifest hashes for those files.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { createHash } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import {
   NJ_BRIDGES_URL,
   NJ_TRUCK_MAP_2024,
   brkeyCandidates,
 } from "./sources/nj-truck-map";
-import { OSM_NJ_QUERY, OSM_OVERPASS_URL } from "./sources/osm-nj-maxheight";
+import { OSM_NJ_QUERY } from "./sources/osm-nj-maxheight";
+import { fetchTextWithRetry } from "./lib/fetch-retry";
+import { fetchOverpassQuery } from "./lib/overpass-fetch";
+import {
+  PIPELINE_SOURCE_ID,
+  type SkippedPipelineSource,
+  type SourceRefreshRunReport,
+} from "./lib/pipeline-sources";
+import { commitRawFiles, readRawManifest, writeRawManifest } from "./lib/manifest-sources";
 
 const RAW = "data/raw";
 await mkdir(RAW, { recursive: true });
 
 async function download(url: string, init?: RequestInit) {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      "User-Agent": "HeadsUpClearanceMap/0.1 (https://github.com/jakedcl/headsuptrucker)",
-      Accept: "application/json",
-      ...(init?.headers || {}),
+  return fetchTextWithRetry(
+    url,
+    init,
+    {
+      label: url,
+      timeoutMs: 180_000,
+      attempts: 4,
+      userAgent: "HeadsUpClearanceMap/0.1 (https://github.com/jakedcl/headsuptrucker)",
     },
-    signal: AbortSignal.timeout(180000),
-  });
-  if (!response.ok) throw new Error(`${response.status} downloading ${url}`);
-  return response.text();
+  );
 }
 
 async function fetchBridgeMatches() {
@@ -54,47 +60,64 @@ async function fetchBridgeMatches() {
   return { type: "FeatureCollection", features };
 }
 
-console.log("Fetching NJDOT Bridges matches for truck-map structures…");
-const bridges = await fetchBridgeMatches();
-console.log(`  ${bridges.features.length} bridge features`);
+export async function fetchNjSources(): Promise<SourceRefreshRunReport> {
+  const refreshed: SourceRefreshRunReport["refreshed"] = [];
+  const skipped: SkippedPipelineSource[] = [];
+  let manifest = await readRawManifest();
 
-console.log("Fetching OpenStreetMap maxheight for New Jersey…");
-const osmText = await download(OSM_OVERPASS_URL, {
-  method: "POST",
-  headers: { "Content-Type": "application/x-www-form-urlencoded" },
-  body: `data=${encodeURIComponent(OSM_NJ_QUERY)}`,
-});
-const osm = JSON.parse(osmText);
-if (!Array.isArray(osm.elements)) throw new Error("Overpass response missing elements");
-console.log(`  ${osm.elements.length} OSM elements`);
+  console.log("Fetching NJDOT Bridges matches for truck-map structures…");
+  try {
+    const bridges = await fetchBridgeMatches();
+    const contents = `${JSON.stringify(bridges)}\n`;
+    manifest = await commitRawFiles(manifest, PIPELINE_SOURCE_ID.NJ_NJDOT_TRUCK, {
+      "nj-truck-map-bridges.geojson": contents,
+    });
+    manifest.njTruckMapBridgeCount = bridges.features.length;
+    refreshed.push(PIPELINE_SOURCE_ID.NJ_NJDOT_TRUCK);
+    console.log(`  ${bridges.features.length} bridge features`);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`  Skipping NJ truck-map bridges (keeping last snapshot): ${reason}`);
+    skipped.push({ id: PIPELINE_SOURCE_ID.NJ_NJDOT_TRUCK, label: "NJDOT truck-map bridges", reason });
+  }
 
-const files: Record<string, string> = {
-  "nj-truck-map-bridges.geojson": `${JSON.stringify(bridges)}\n`,
-  "osm-nj-maxheight.json": `${JSON.stringify(osm)}\n`,
-};
+  console.log("Fetching OpenStreetMap maxheight for New Jersey…");
+  try {
+    const osmText = await fetchOverpassQuery(OSM_NJ_QUERY);
+    const osm = JSON.parse(osmText);
+    if (!Array.isArray(osm.elements)) throw new Error("Overpass response missing elements");
+    manifest = await commitRawFiles(manifest, PIPELINE_SOURCE_ID.NJ_OSM_MAXHEIGHT, {
+      "osm-nj-maxheight.json": `${JSON.stringify(osm)}\n`,
+    });
+    manifest.osmNjMaxheightCount = osm.elements.length;
+    refreshed.push(PIPELINE_SOURCE_ID.NJ_OSM_MAXHEIGHT);
+    console.log(`  ${osm.elements.length} OSM elements`);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`  Skipping OSM NJ maxheight (keeping last snapshot): ${reason}`);
+    skipped.push({ id: PIPELINE_SOURCE_ID.NJ_OSM_MAXHEIGHT, label: "OpenStreetMap NJ maxheight (Overpass)", reason });
+  }
 
-for (const [name, contents] of Object.entries(files)) {
-  await writeFile(`${RAW}/${name}`, contents);
+  if (refreshed.length > 0) {
+    manifest.njClearancesRetrievedAt = new Date().toISOString();
+  }
+  await writeRawManifest(manifest);
+  return { refreshed, skipped };
 }
 
-let manifest: {
-  retrievedAt?: string;
-  hashes?: Record<string, string>;
-  [key: string]: unknown;
-} = {};
-try {
-  manifest = JSON.parse(await readFile(`${RAW}/manifest.json`, "utf8"));
-} catch {
-  manifest = { retrievedAt: new Date().toISOString(), hashes: {} };
+async function main() {
+  const report = await fetchNjSources();
+  console.log(
+    `NJ fetch finished: ${report.refreshed.length} refreshed, ${report.skipped.length} skipped (last snapshots kept).`,
+  );
+  if (report.refreshed.length === 0 && report.skipped.length > 0) {
+    console.error("All NJ raw snapshots were skipped.");
+    process.exitCode = 1;
+  }
+  return report;
 }
-manifest.njClearancesRetrievedAt = new Date().toISOString();
-manifest.njTruckMapBridgeCount = bridges.features.length;
-manifest.osmNjMaxheightCount = osm.elements.length;
-manifest.hashes = {
-  ...(manifest.hashes || {}),
-  ...Object.fromEntries(
-    Object.entries(files).map(([name, contents]) => [name, createHash("sha256").update(contents).digest("hex")]),
-  ),
-};
-await writeFile(`${RAW}/manifest.json`, `${JSON.stringify(manifest, null, 2)}\n`);
-console.log("Wrote nj-truck-map-bridges.geojson + osm-nj-maxheight.json. Run npm run data:build && npm run data:build-unified.");
+
+const isDirectRun = process.argv[1]?.replace(/\\/g, "/").endsWith("scripts/fetch-nj-clearances.ts");
+if (isDirectRun) {
+  await main();
+}

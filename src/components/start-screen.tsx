@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { HeightForm } from "./height-form";
 import { FOOTER_DISCLAIMER } from "@/lib/disclaimer";
 import metadata from "../../public/data/metadata.json";
+import { formatStateRefreshLine } from "@/lib/source-freshness";
 
 export function StartScreen() {
   const router = useRouter();
   const [commercial, setCommercial] = useState(false);
+  const stateRefreshLine = formatStateRefreshLine(metadata.sourceLastUpdated);
   return <main className="start-screen">
     <section className="start-main">
       <h1>Low bridge<br /><span>clearances</span></h1>
@@ -35,7 +37,9 @@ export function StartScreen() {
       <span>Free · No account · Not a trucker GPS</span>
       <span>NYSDOT · CTDOT · NJDOT · OpenStreetMap</span>
       <span className="start-footer-disclaimer">
-        Agency data refreshed weekly (latest snapshot: {metadata.retrievedAt.slice(0, 10)}). {FOOTER_DISCLAIMER}
+        Agency layers refresh weekly
+        {stateRefreshLine ? ` (${stateRefreshLine}).` : ` (latest snapshot ${metadata.retrievedAt.slice(0, 10)}).`}{" "}
+        {FOOTER_DISCLAIMER}
       </span>
     </footer>
   </main>;
