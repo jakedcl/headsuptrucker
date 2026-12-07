@@ -1,15 +1,15 @@
 {
-  "retrievedAt": "2026-11-23T14:42:56.339Z",
-  "sourceUpdatedAt": "2026-11-23T10:05:18.000Z",
+  "retrievedAt": "2026-12-07T18:01:44.490Z",
+  "sourceUpdatedAt": "2026-12-07T10:05:19.000Z",
   "sourceLastUpdated": {
-    "ny-nysdot": "2026-11-23T14:42:56.339Z",
-    "ny-nysdot-load": "2026-11-23T14:42:56.339Z",
-    "ny-nyc-kml": "2026-11-23T14:42:56.339Z",
-    "ct-ctdot-clearances": "2026-11-23T14:42:56.339Z",
-    "nj-njdot-truck": "2026-11-23T18:56:35.991Z",
-    "nj-osm-maxheight": "2026-11-23T18:56:35.991Z"
+    "ny-nysdot": "2026-12-07T18:01:33.055Z",
+    "ny-nysdot-load": "2026-12-07T18:01:33.390Z",
+    "ct-ctdot-clearances": "2026-12-07T18:01:44.488Z",
+    "nj-njdot-truck": "2026-12-07T18:01:53.926Z",
+    "ny-nyc-kml": "2026-12-07T18:01:44.490Z",
+    "nj-osm-maxheight": "2026-12-07T18:02:02.470Z"
   },
-  "nysdotStatewideStructures": 1122,
+  "nysdotStatewideStructures": 1123,
   "postedRecords": 1942,
   "uniqueStructures": 1922,
   "counties": [
@@ -241,7 +241,7 @@
   "osmNjMaxheightParsed": 1116,
   "osmNjDroppedNearAgency": 3,
   "osmNjRejected": 632,
-  "nysdotPostedLoadRecords": 136,
+  "nysdotPostedLoadRecords": 139,
   "nycLegacyRecords": 149,
   "nycDirectionalRecords": 36,
   "overlapCandidatePairs": 145,
@@ -256,6 +256,6 @@
     "12": 587,
     "13": 1010
   },
-  "nullSourceGeometries": 1122,
+  "nullSourceGeometries": 1123,
   "omittedFields": 785
 }

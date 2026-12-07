@@ -1,20 +1,29 @@
 {
-  "retrievedAt": "2026-11-23T14:42:56.339Z",
-  "nysdotCount": 1122,
-  "nysdotPostedLoadCount": 644,
+  "retrievedAt": "2026-12-07T18:01:44.490Z",
+  "nysdotCount": 1123,
+  "nysdotPostedLoadCount": 646,
   "ctdotCount": 213,
   "hashes": {
     "nyc-metadata.json": "e3c6d241ad69af979e80205c79fdb8c196bea38dafdd53a96b0a9ee8aac5891a",
     "nysdot-metadata.json": "ad085ecf46167e92c5753f56e7657a94174c988137b82705e66b45c184d1b1ac",
     "nyc-low-bridges.kml": "f71ad6209571c84ebca54eb2aac14e1bf9eca8b86587610ca26869e2049423ec",
-    "nysdot-statewide.geojson": "b79b91067eb766862b36d4a7ae6a7a1174793db510d43f5663c28d2bae8b9b3b",
-    "nysdot-posted-load.geojson": "0383d05688f8cc5036b3fb617ad73877c7bec6635df1e4f0d268499e6670507a",
+    "nysdot-statewide.geojson": "66ed649009a7d2053d6a5368e550bd1caaddae789c0cbf26d463cb979cf6f8d7",
+    "nysdot-posted-load.geojson": "b60948bb19c92c9262e68d76628fa187050a475c4565d437bcbf113346e3484d",
     "ctdot-bridges.geojson": "b032cbf84b803c1bb49cdd4d79d5fd64f11381457f598393fd4c035b5e8ed1e5",
     "ctdot-metadata.json": "e5a36c34d89ff044715f4f70b26fd4b14d42f10e7e0b46ae2721877a2d99f981",
     "nj-truck-map-bridges.geojson": "ea3fb85c4b646738a478ff57e956f550c2f52eb506b9c7a385c9048f0287acd1",
     "osm-nj-maxheight.json": "9f8fe11785f8ce27f88d355a4c9f302cdac4b855e8d9f83535472185119a6d31"
   },
-  "njClearancesRetrievedAt": "2026-11-23T18:56:35.991Z",
+  "njClearancesRetrievedAt": "2026-12-07T18:02:02.470Z",
   "njTruckMapBridgeCount": 14,
-  "osmNjMaxheightCount": 1748
+  "osmNjMaxheightCount": 1748,
+  "sourceLastUpdated": {
+    "ny-nysdot": "2026-12-07T18:01:33.055Z",
+    "ny-nysdot-load": "2026-12-07T18:01:33.390Z",
+    "ct-ctdot-clearances": "2026-12-07T18:01:44.488Z",
+    "nj-njdot-truck": "2026-12-07T18:01:53.926Z",
+    "ct-ctdot-corridors": "2026-12-07T18:02:04.740Z",
+    "nj-corridors": "2026-12-07T18:02:06.728Z",
+    "ny-hv-parkways": "2026-12-07T18:02:09.784Z"
+  }
 }
