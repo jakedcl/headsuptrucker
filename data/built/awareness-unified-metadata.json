@@ -1,14 +1,14 @@
 {
-  "builtAt": "2026-11-23T19:02:24.997Z",
+  "builtAt": "2026-12-07T18:02:10.942Z",
   "schema": "awareness-v1",
-  "points": 2130,
+  "points": 2133,
   "lines": 40,
   "pointKinds": {
     "crossing": 19,
     "road": 1,
     "clearance": 1942,
     "bridge": 4,
-    "posted_load": 162,
+    "posted_load": 165,
     "tunnel": 2
   },
   "lineKinds": {
