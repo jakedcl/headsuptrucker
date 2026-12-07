@@ -5,7 +5,11 @@ import { type GeoJSONSource, type Map as MapInstance } from "maplibre-gl";
 import type { Feature, FeatureCollection, LineString } from "geojson";
 import type { ClearanceCollection } from "@/lib/types";
 import type { DrivePath } from "@/lib/path";
-import { formatHeight, getClearanceSeverity, recordLabels } from "@/lib/clearance";
+import {
+  buildClearanceMapFeatures,
+  CLEARANCE_LAYER_IDS,
+  ensureClearanceLayers,
+} from "@/lib/clearance-map-layers";
 import { shouldSurfaceMapError } from "@/lib/map-errors";
 import { mapPathDisclaimer } from "@/lib/disclaimer";
 
@@ -530,27 +534,7 @@ function addOverlayLayers(map: MapInstance) {
       },
     }, "drive-casing");
   }
-  if (!map.getSource("clearances")) {
-    map.addSource("clearances", {
-      type: "geojson",
-      data: { type: "FeatureCollection", features: [] },
-      cluster: true,
-      clusterMaxZoom: 12,
-      clusterRadius: 38,
-      clusterProperties: {
-        dangerCount: ["+", ["case", ["==", ["get", "severity"], "danger"], 1, 0]],
-        cautionCount: ["+", ["case", ["==", ["get", "severity"], "caution"], 1, 0]],
-      },
-    });
-    // Keep a renderable layer: MapLibre skips loading sources used only by
-    // fully transparent layers. HTML markers cover these tiny anchor dots.
-    map.addLayer({
-      id: "clearance-source-layer",
-      type: "circle",
-      source: "clearances",
-      paint: { "circle-radius": 1, "circle-color": "#526573", "circle-opacity": 0.05 },
-    });
-  }
+  ensureClearanceLayers(map);
 }
 
 function ShareControl(onShare: () => void): maplibregl.IControl {
@@ -636,7 +620,6 @@ export function ClearanceMap({
   const initial = useRef(initialViewport);
   const ends = useRef<maplibregl.Marker[]>([]);
   const focusedId = useRef<string | null>(null);
-  const markersRef = useRef(new Map<string, maplibregl.Marker>());
   const selectedIdRef = useRef(selectedId);
   const selectedFacilityIdRef = useRef(selectedFacilityId ?? null);
   const [ready, setReady] = useState(false);
@@ -684,70 +667,26 @@ export function ClearanceMap({
       map.addControl(ShareControl(() => current.current.onShare?.()), "top-right");
     }
 
-    const markers = markersRef.current;
-    markers.clear();
-    function syncMarkerFocus() {
-      const focusId = selectedIdRef.current;
-      for (const [key, marker] of markers) {
-        const el = marker.getElement();
-        const on = Boolean(focusId) && key === focusId;
-        el.classList.toggle("is-focused", on);
-        if (on) el.setAttribute("aria-current", "true");
-        else el.removeAttribute("aria-current");
-      }
-    }
-    function updateMarkers() {
-      if (!map.getSource("clearances") || !map.isSourceLoaded("clearances")) return;
-      const keep = new Set<string>();
-      for (const feature of map.querySourceFeatures("clearances")) {
-        if (feature.geometry.type !== "Point") continue;
-        const p = feature.properties;
-        const key = p.cluster ? `cluster-${p.cluster_id}` : p.id;
-        if (keep.has(key)) continue;
-        keep.add(key);
-        if (markers.has(key)) continue;
-        const button = document.createElement("button");
-        const severity = p.cluster
-          ? (p.dangerCount > 0 ? "danger" : p.cautionCount > 0 ? "caution" : "clear")
-          : p.severity;
-        button.className = `clearance-marker ${severity} ${p.cluster ? "cluster-marker" : ""}`;
-        button.textContent = p.cluster ? `${p.point_count}` : formatHeight(p.postedClearanceInches);
-        button.setAttribute(
-          "aria-label",
-          p.cluster
-            ? `Zoom into ${p.point_count} clearance records`
-            : `${formatHeight(p.postedClearanceInches)} posted clearance, ${p.displayTitle}`,
-        );
-        button.onclick = async () => {
-          if (p.cluster) {
-            const source = map.getSource("clearances") as GeoJSONSource;
-            try {
-              const zoom = await source.getClusterExpansionZoom(p.cluster_id);
-              map.easeTo({
-                center: feature.geometry.type === "Point" ? feature.geometry.coordinates as [number, number] : undefined,
-                zoom,
-              });
-            } catch {
-              /* Source can change while a cluster expands. */
-            }
-          } else {
-            current.current.onSelect(p.id);
-          }
-        };
-        markers.set(
-          key,
-          new maplibregl.Marker({ element: button })
-            .setLngLat(feature.geometry.coordinates as [number, number])
-            .addTo(map),
-        );
-      }
-      for (const [key, marker] of markers) {
-        if (!keep.has(key)) {
-          marker.remove();
-          markers.delete(key);
+    async function onClearanceLayerClick(event: maplibregl.MapLayerMouseEvent) {
+      event.originalEvent.stopPropagation();
+      const feature = event.features?.[0];
+      if (!feature || feature.geometry.type !== "Point") return;
+      const p = feature.properties;
+      if (p?.cluster) {
+        const source = map.getSource("clearances") as GeoJSONSource;
+        try {
+          const zoom = await source.getClusterExpansionZoom(p.cluster_id);
+          map.easeTo({
+            center: feature.geometry.coordinates as [number, number],
+            zoom,
+          });
+        } catch {
+          /* Source can change while a cluster expands. */
         }
+        return;
       }
-      syncMarkerFocus();
+      const id = p?.id;
+      if (id) current.current.onSelect(String(id));
     }
 
     function reportViewport() {
@@ -757,7 +696,6 @@ export function ClearanceMap({
         { lng: c.lng, lat: c.lat, z: map.getZoom() },
         [b.getWest(), b.getSouth(), b.getEast(), b.getNorth()],
       );
-      updateMarkers();
     }
 
     map.on("load", () => {
@@ -772,11 +710,20 @@ export function ClearanceMap({
       const id = event.features?.[0]?.properties?.id;
       if (id) current.current.onFacilitySelect?.(String(id));
     });
+    const interactiveLayers = [
+      "facilities-line",
+      "facilities-circle",
+      ...CLEARANCE_LAYER_IDS,
+    ].filter(id => map.getLayer(id));
+    for (const layerId of CLEARANCE_LAYER_IDS) {
+      map.on("click", layerId, onClearanceLayerClick);
+      map.on("mouseenter", layerId, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", layerId, () => { map.getCanvas().style.cursor = ""; });
+    }
     // Empty map click clears focus / closes the info card.
     map.on("click", event => {
-      const layers = ["facilities-line", "facilities-circle"].filter(id => map.getLayer(id));
-      const hits = layers.length
-        ? map.queryRenderedFeatures(event.point, { layers })
+      const hits = interactiveLayers.length
+        ? map.queryRenderedFeatures(event.point, { layers: interactiveLayers })
         : [];
       if (hits.length) return;
       if (!selectedIdRef.current && !selectedFacilityIdRef.current) return;
@@ -808,8 +755,6 @@ export function ClearanceMap({
       setReady(true);
       reportViewport();
     });
-    map.on("sourcedata", event => { if (event.sourceId === "clearances") updateMarkers(); });
-    map.on("render", updateMarkers);
     map.on("moveend", reportViewport);
     map.on("error", event => {
       if (!shouldSurfaceMapError(event)) return;
@@ -820,16 +765,11 @@ export function ClearanceMap({
       }
       setError("The basemap couldn’t load. Try reloading; clearance records remain available in the list.");
     });
-    map.on("dataloading", event => {
-      if (event.dataType === "source" && event.sourceId === "clearances") {
-        for (const marker of markers.values()) marker.remove();
-        markers.clear();
-      }
-    });
-
     return () => {
       clearAttributionPreview();
-      for (const marker of markers.values()) marker.remove();
+      for (const layerId of CLEARANCE_LAYER_IDS) {
+        map.off("click", layerId, onClearanceLayerClick);
+      }
       for (const marker of ends.current) marker.remove();
       map.remove();
       mapRef.current = null;
@@ -849,16 +789,7 @@ export function ClearanceMap({
     if (!ready || !source) return;
     source.setData({
       type: "FeatureCollection",
-      features: data.features
-        .filter(f => showAll || f.properties.postedClearanceInches <= height + 12)
-        .map(f => ({
-          ...f,
-          properties: {
-            ...f.properties,
-            severity: getClearanceSeverity(f.properties.postedClearanceInches, height),
-            displayTitle: recordLabels(f.properties).title,
-          },
-        })),
+      features: buildClearanceMapFeatures(data, height, showAll),
     }).catch(() => setError("Clearance markers couldn’t load. The source records are still available in the list."));
   }, [data, height, showAll, ready]);
 
@@ -1020,17 +951,9 @@ export function ClearanceMap({
     map.fitBounds(bounds, { padding: fitPadding, duration: 700, maxZoom: 14 });
   }, [drive, altRoutes, ready, fitPadding]);
 
-  // Keep focus refs + marker pulse class in sync with the open info card.
   useEffect(() => {
     selectedIdRef.current = selectedId;
     selectedFacilityIdRef.current = selectedFacilityId ?? null;
-    for (const [key, marker] of markersRef.current) {
-      const el = marker.getElement();
-      const on = Boolean(selectedId) && key === selectedId;
-      el.classList.toggle("is-focused", on);
-      if (on) el.setAttribute("aria-current", "true");
-      else el.removeAttribute("aria-current");
-    }
   }, [selectedId, selectedFacilityId]);
 
   // Draw a pulsing highlight under the open info card (clearance pin or facility geometry).
