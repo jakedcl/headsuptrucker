@@ -10,6 +10,7 @@ import {
   type BridgeCoord,
 } from "./sources/nj-truck-map";
 import { normalizeOsmNjMaxheight, type OsmElement } from "./sources/osm-nj-maxheight";
+import { PIPELINE_SOURCE_ID, type PipelineSourceId } from "./lib/pipeline-sources";
 
 const read = (path: string) => readFile(path, "utf8");
 const manifest = JSON.parse(await read("data/raw/manifest.json"));
@@ -162,9 +163,35 @@ const dates = [
   ...new Set(features.flatMap(f => f.properties.sources.flatMap(s => (s.datasetUpdatedAt ? [s.datasetUpdatedAt] : [])))),
 ].sort();
 
+function backfillSourceLastUpdated(rawManifest: typeof manifest): Partial<Record<PipelineSourceId, string>> {
+  const fromManifest = (rawManifest.sourceLastUpdated || {}) as Partial<Record<PipelineSourceId, string>>;
+  const out: Partial<Record<PipelineSourceId, string>> = { ...fromManifest };
+  const legacyRetrieved = typeof rawManifest.retrievedAt === "string" ? rawManifest.retrievedAt : undefined;
+  const njAt =
+    typeof rawManifest.njClearancesRetrievedAt === "string" ? rawManifest.njClearancesRetrievedAt : undefined;
+
+  const apply = (id: PipelineSourceId, iso?: string) => {
+    if (!iso || out[id]) return;
+    out[id] = iso;
+  };
+
+  if (legacyRetrieved) {
+    apply(PIPELINE_SOURCE_ID.NY_NYSDOT, legacyRetrieved);
+    apply(PIPELINE_SOURCE_ID.NY_NYSDOT_LOAD, legacyRetrieved);
+    apply(PIPELINE_SOURCE_ID.NY_NYC_KML, legacyRetrieved);
+    apply(PIPELINE_SOURCE_ID.CT_CTDOT_CLEARANCES, legacyRetrieved);
+  }
+  if (njAt) {
+    apply(PIPELINE_SOURCE_ID.NJ_NJDOT_TRUCK, njAt);
+    apply(PIPELINE_SOURCE_ID.NJ_OSM_MAXHEIGHT, njAt);
+  }
+  return out;
+}
+
 const stats = {
   retrievedAt: manifest.retrievedAt,
   sourceUpdatedAt: dates.at(-1) ?? null,
+  sourceLastUpdated: backfillSourceLastUpdated(manifest),
   nysdotStatewideStructures: raw.features.length,
   postedRecords: features.length,
   uniqueStructures: new Set(features.map(f => f.properties.structureId)).size,

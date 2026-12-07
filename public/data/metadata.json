@@ -1,6 +1,14 @@
 {
   "retrievedAt": "2026-11-23T14:42:56.339Z",
   "sourceUpdatedAt": "2026-11-23T10:05:18.000Z",
+  "sourceLastUpdated": {
+    "ny-nysdot": "2026-11-23T14:42:56.339Z",
+    "ny-nysdot-load": "2026-11-23T14:42:56.339Z",
+    "ny-nyc-kml": "2026-11-23T14:42:56.339Z",
+    "ct-ctdot-clearances": "2026-11-23T14:42:56.339Z",
+    "nj-njdot-truck": "2026-11-23T18:56:35.991Z",
+    "nj-osm-maxheight": "2026-11-23T18:56:35.991Z"
+  },
   "nysdotStatewideStructures": 1122,
   "postedRecords": 1942,
   "uniqueStructures": 1922,

@@ -7,6 +7,7 @@ import { COVERAGE } from "../../src/lib/path";
 import type { ClearanceRecord } from "../../src/lib/types";
 
 export const OSM_OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+export const OSM_OVERPASS_MIRROR_URL = "https://overpass.kumi.systems/api/interpreter";
 
 /** NYC-facing NJ counties (FIPS-style names as printed). */
 export const NJ_FOCUS_COUNTIES = new Set([

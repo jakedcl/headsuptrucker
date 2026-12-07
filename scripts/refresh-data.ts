@@ -1,22 +1,33 @@
 /**
  * Master Data Refresh Pipeline for Heads Up.
  *
- * Runs the full 10-step data fetching, normalization, corridor merging,
- * enrichment, and unification pipeline with strict safety gates and diff reporting.
- *
  * Usage:
  *   npx tsx scripts/refresh-data.ts              # Full fetch + build + verify
- *   npx tsx scripts/refresh-data.ts --skip-fetch # Re-build and re-verify from existing raw data
+ *   npx tsx scripts/refresh-data.ts --skip-fetch # Re-build from existing raw data
  */
 
 import { execFileSync } from "node:child_process";
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { fetchAgencySources } from "./fetch-sources";
+import { fetchNjSources } from "./fetch-nj-clearances";
+import { markPipelineSourceUpdated } from "./lib/manifest-sources";
+import {
+  ALL_PIPELINE_SOURCE_IDS,
+  PIPELINE_SOURCE_ID,
+  type PipelineSourceId,
+  type SourceRefreshRunReport,
+  evaluateRefreshOutcome,
+  formatSkippedSourcesSummary,
+  mergeRefreshReports,
+} from "./lib/pipeline-sources";
+import { formatStateRefreshLine } from "../src/lib/source-freshness";
 
 interface Metadata {
   retrievedAt: string;
   sourceUpdatedAt?: string;
+  sourceLastUpdated?: Record<string, string>;
   nysdotStatewideStructures: number;
   postedRecords: number;
   uniqueStructures: number;
@@ -53,16 +64,29 @@ function runStep(name: string, scriptRelativePath: string) {
   console.log(`▶ [Step] ${name} (${scriptRelativePath})`);
   console.log(`============================================================`);
   const startTime = Date.now();
+  execFileSync("npx", ["tsx", scriptRelativePath], {
+    cwd: ROOT,
+    stdio: "inherit",
+    env: { ...process.env, CI: "true" },
+  });
+  console.log(`✔ Finished ${name} in ${((Date.now() - startTime) / 1000).toFixed(1)}s`);
+}
+
+async function runOptionalStep(
+  name: string,
+  scriptRelativePath: string,
+  sourceId: PipelineSourceId,
+  sourceLabel: string,
+  report: SourceRefreshRunReport,
+) {
   try {
-    execFileSync("npx", ["tsx", scriptRelativePath], {
-      cwd: ROOT,
-      stdio: "inherit",
-      env: { ...process.env, CI: "true" },
-    });
-    console.log(`✔ Finished ${name} in ${((Date.now() - startTime) / 1000).toFixed(1)}s`);
+    runStep(name, scriptRelativePath);
+    await markPipelineSourceUpdated(sourceId);
+    report.refreshed.push(sourceId);
   } catch (error) {
-    console.error(`\n✖ FAILED: Step "${name}" (${scriptRelativePath}) exited with an error.`);
-    throw error;
+    const reason = error instanceof Error ? error.message : String(error);
+    console.error(`\n✖ Skipping step "${name}" — keeping last successful output (${reason})`);
+    report.skipped.push({ id: sourceId, label: sourceLabel, reason });
   }
 }
 
@@ -78,51 +102,66 @@ async function loadJsonSafe<T>(filePath: string): Promise<T | null> {
 async function main() {
   console.log("Starting Heads Up automated data refresh pipeline...");
   const pipelineStartTime = Date.now();
+  let sourceReport: SourceRefreshRunReport = { refreshed: [], skipped: [] };
 
-  // 1. Snapshot previous metadata and clearance points for baseline comparison
   const metadataPath = path.join(PUBLIC_DATA_DIR, "metadata.json");
   const clearancesPath = path.join(BUILT_DIR, "clearances-nyc-li.geojson");
 
   const prevMeta = await loadJsonSafe<Metadata>(metadataPath);
   const prevClearances = await loadJsonSafe<{ features: ClearanceFeature[] }>(clearancesPath);
 
-  // 2. Execute pipeline steps in exact topological dependency order
   if (!skipFetch) {
-    // Step 1: NYSDOT, CTDOT, NYC KML raw snapshots
-    runStep("Fetch State DOT Clearances", "scripts/fetch-sources.ts");
-    // Step 2: NJDOT & OSM Overpass NJ snapshots
-    runStep("Fetch NJ Clearances", "scripts/fetch-nj-clearances.ts");
+    console.log(`\n============================================================`);
+    console.log(`▶ [Step] Fetch State DOT Clearances (scripts/fetch-sources.ts)`);
+    console.log(`============================================================`);
+  sourceReport = mergeRefreshReports(sourceReport, await fetchAgencySources());
+
+    console.log(`\n============================================================`);
+    console.log(`▶ [Step] Fetch NJ Clearances (scripts/fetch-nj-clearances.ts)`);
+    console.log(`============================================================`);
+    sourceReport = mergeRefreshReports(sourceReport, await fetchNjSources());
   } else {
     console.log("\n[Notice] --skip-fetch flag passed. Skipping network download steps.");
   }
 
-  // Step 3: Raw normalization & hash check -> data/built/
   runStep("Build Baseline Dataset & Normalization", "scripts/build-dataset.ts");
 
   if (!skipFetch) {
-    // Step 4: Live NYC Open Data (truck routes, closures, loading zones)
-    runStep("Build NYC Truck Awareness Layers", "scripts/build-awareness.ts");
+    await runOptionalStep(
+      "Build NYC Truck Awareness Layers",
+      "scripts/build-awareness.ts",
+      PIPELINE_SOURCE_ID.NY_NYC_LAYERS,
+      "NYC Open Data layers",
+      sourceReport,
+    );
   }
 
-  // Step 5: CTDOT corridor restrictions & loads
-  runStep("Merge Connecticut Corridors", "scripts/merge-ct-awareness.ts");
+  await runOptionalStep(
+    "Merge Connecticut Corridors",
+    "scripts/merge-ct-awareness.ts",
+    PIPELINE_SOURCE_ID.CT_CTDOT_CORRIDORS,
+    "CTDOT corridors & posted loads",
+    sourceReport,
+  );
+  await runOptionalStep(
+    "Merge New Jersey Corridors & Crossings",
+    "scripts/merge-nj-awareness.ts",
+    PIPELINE_SOURCE_ID.NJ_CORRIDORS,
+    "NJDOT corridor restrictions",
+    sourceReport,
+  );
+  await runOptionalStep(
+    "Merge Hudson Valley Parkways",
+    "scripts/merge-hv-parkways.ts",
+    PIPELINE_SOURCE_ID.NY_HV_PARKWAYS,
+    "NYSDOT Hudson Valley parkways",
+    sourceReport,
+  );
 
-  // Step 6: NJDOT & PANYNJ corridor restrictions (must precede HV to establish shared Palisades corridor)
-  runStep("Merge New Jersey Corridors & Crossings", "scripts/merge-nj-awareness.ts");
-
-  // Step 7: Hudson Valley parkways & merges into shared Palisades
-  runStep("Merge Hudson Valley Parkways", "scripts/merge-hv-parkways.ts");
-
-  // Step 8: Spatial calculation of corridor minimum heights
   runStep("Enrich Parkway Corridor Heights", "scripts/enrich-parkway-heights.ts");
-
-  // Step 9: Re-assert hand-researched corridor heights
   runStep("Apply Researched Corridor Heights", "scripts/apply-researched-heights.ts");
-
-  // Step 10: Produce final unified public GeoJSON
   runStep("Build Unified Awareness GeoJSON", "scripts/build-unified-awareness.ts");
 
-  // 3. Automated Safety Gate & Anomaly Assertions
   console.log(`\n============================================================`);
   console.log(`▶ [Safety Verification Gate] Running integrity assertions...`);
   console.log(`============================================================`);
@@ -134,12 +173,10 @@ async function main() {
     throw new Error("Verification failed: Metadata or clearances GeoJSON was not created.");
   }
 
-  // Check A: Structure count drop check
   if (prevMeta && prevMeta.uniqueStructures > 0) {
     const prevCount = prevMeta.uniqueStructures;
     const nextCount = nextMeta.uniqueStructures;
     const dropRatio = (prevCount - nextCount) / prevCount;
-
     if (dropRatio > 0.02) {
       throw new Error(
         `SAFETY HALT: Unique structures dropped by ${(dropRatio * 100).toFixed(1)}% ` +
@@ -148,7 +185,6 @@ async function main() {
     }
   }
 
-  // Check B: Verify final public files exist and have non-trivial size
   const pointsPath = path.join(PUBLIC_DATA_DIR, "awareness-points.geojson");
   const linesPath = path.join(PUBLIC_DATA_DIR, "awareness-lines.geojson");
 
@@ -163,7 +199,6 @@ async function main() {
     throw new Error("Verification failed: Output GeoJSON files appear truncated or empty.");
   }
 
-  // Check C: Critical corridors must be present in lines
   const linesGeoJson = JSON.parse(linesContent);
   const corridorIds = new Set(linesGeoJson.features.map((f: { properties?: { id?: string } }) => f.properties?.id));
   const criticalCorridors = [
@@ -181,7 +216,6 @@ async function main() {
     }
   }
 
-  // Check D: Run test suite & typecheck
   console.log("Running npm test...");
   execFileSync("npx", ["tsx", "--test", "tests/*.test.ts"], { cwd: ROOT, stdio: "inherit" });
 
@@ -190,7 +224,6 @@ async function main() {
 
   console.log("✔ All safety assertions, regression tests, and typechecks passed!");
 
-  // 4. Generate Diff Summary for Audit & Pull Request Description
   await mkdir(AUDIT_DIR, { recursive: true });
 
   const prevMap = new Map((prevClearances?.features || []).map(f => [f.properties.id, f]));
@@ -226,18 +259,43 @@ async function main() {
     return `${ft}′${inc}″`;
   };
 
+  const fetchOutcome = skipFetch
+    ? { ok: true, allSkipped: false, anyRefreshed: false }
+    : evaluateRefreshOutcome(sourceReport, ALL_PIPELINE_SOURCE_IDS);
+
+  const stateLine = formatStateRefreshLine(nextMeta.sourceLastUpdated);
+
   const linesSummary: string[] = [];
   linesSummary.push(`## Weekly Clearance Data Refresh Summary`);
   linesSummary.push(`**Executed at**: ${new Date().toISOString()}`);
   linesSummary.push(`**Agency Source Snapshot**: ${nextMeta.retrievedAt.slice(0, 10)}`);
+  if (stateLine) linesSummary.push(`**Per-state layer refresh**: ${stateLine}`);
   linesSummary.push(``);
   linesSummary.push(`### Overview`);
-  linesSummary.push(`- **Total Posted Records**: ${nextMeta.postedRecords} (${nextMeta.postedRecords - (prevMeta?.postedRecords || nextMeta.postedRecords)} net)`);
-  linesSummary.push(`- **Unique Structures**: ${nextMeta.uniqueStructures} (${nextMeta.uniqueStructures - (prevMeta?.uniqueStructures || nextMeta.uniqueStructures)} net)`);
+  linesSummary.push(
+    `- **Total Posted Records**: ${nextMeta.postedRecords} (${nextMeta.postedRecords - (prevMeta?.postedRecords || nextMeta.postedRecords)} net)`,
+  );
+  linesSummary.push(
+    `- **Unique Structures**: ${nextMeta.uniqueStructures} (${nextMeta.uniqueStructures - (prevMeta?.uniqueStructures || nextMeta.uniqueStructures)} net)`,
+  );
   linesSummary.push(`- **New Structures Added**: ${added.length}`);
   linesSummary.push(`- **Structures Removed**: ${removed.length}`);
   linesSummary.push(`- **Heights Changed**: ${heightChanged.length}`);
   linesSummary.push(``);
+
+  if (!skipFetch) {
+    linesSummary.push(`### Source refresh status`);
+    linesSummary.push(
+      `- **Refreshed this run**: ${sourceReport.refreshed.length ? sourceReport.refreshed.map(id => `\`${id}\``).join(", ") : "none"}`,
+    );
+    if (sourceReport.skipped.length > 0) {
+      linesSummary.push(`- **Skipped (kept last good data)**:`);
+      linesSummary.push(formatSkippedSourcesSummary(sourceReport.skipped));
+    } else {
+      linesSummary.push(`- **Skipped**: none`);
+    }
+    linesSummary.push(``);
+  }
 
   if (heightChanged.length > 0) {
     linesSummary.push(`### ⚠️ Height Changes (${heightChanged.length})`);
@@ -283,10 +341,33 @@ async function main() {
   const summaryPath = path.join(AUDIT_DIR, "last-refresh-summary.md");
   await writeFile(summaryPath, summaryText, "utf8");
 
+  const ghSummaryPath = process.env.GITHUB_STEP_SUMMARY;
+  if (ghSummaryPath) {
+    const ghLines = [
+      "### Data refresh sources",
+      formatSkippedSourcesSummary(sourceReport.skipped),
+      "",
+      `Refreshed: ${sourceReport.refreshed.join(", ") || "none"}`,
+      stateLine ? `Per-state dates: ${stateLine}` : "",
+    ].join("\n");
+    await writeFile(ghSummaryPath, ghLines, "utf8");
+  }
+
   console.log(`\n============================================================`);
   console.log(`Summary written to ${summaryPath}`);
   console.log(`============================================================`);
   console.log(summaryText);
+
+  if (!skipFetch && fetchOutcome.allSkipped) {
+    throw new Error("All pipeline sources were skipped; no agency data was refreshed this run.");
+  }
+
+  if (!skipFetch && sourceReport.skipped.length > 0) {
+    console.warn(
+      `\n[Notice] ${sourceReport.skipped.length} source(s) could not be refreshed; last good snapshots were kept.`,
+    );
+  }
+
   console.log(`Pipeline completed successfully in ${((Date.now() - pipelineStartTime) / 1000).toFixed(1)}s.`);
 }
 

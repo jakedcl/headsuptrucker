@@ -48,6 +48,14 @@ jobs:
             npm run data:refresh
           fi
 
+      - name: Write job summary
+        if: always()
+        run: |
+          if [ -f data/audit/last-refresh-summary.md ]; then
+            echo "## Pipeline summary" >> "$GITHUB_STEP_SUMMARY"
+            tail -n +1 data/audit/last-refresh-summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Check for data changes
         id: diff_check
         run: |
@@ -60,7 +68,10 @@ jobs:
           fi
 
       - name: Create Pull Request with Diff Summary
-        if: steps.diff_check.outputs.has_changes == 'true'
+        if: >-
+          steps.diff_check.outputs.has_changes == 'true' &&
+          github.ref == 'refs/heads/main' &&
+          (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -70,17 +81,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
 
-          # Switch to fresh branch
           git checkout -B "$BRANCH"
           git add data/ public/data/
 
-          # Commit with clean message
           git commit -m "data: weekly agency clearance refresh (${DATE})"
 
-          # Push branch
           git push -u origin "$BRANCH" --force
 
-          # Check if an open PR already exists for this branch
           PR_EXISTS=$(gh pr list --head "$BRANCH" --json number -q '.[0].number')
           if [ -n "$PR_EXISTS" ]; then
             gh pr edit "$PR_EXISTS" --title "Data Refresh: Agency clearance update (${DATE})" --body-file data/audit/last-refresh-summary.md
@@ -92,3 +99,9 @@ jobs:
               --base main \
               --head "$BRANCH"
           fi
+
+      - name: Manual branch note
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "Workflow ran on ${{ github.ref }} — no data branch was pushed and no PR was opened."
+          echo "Review the job summary and logs only."
