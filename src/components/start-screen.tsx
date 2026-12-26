@@ -13,7 +13,7 @@ export function StartScreen() {
   return <main className="start-screen">
     <section className="start-main">
       <h1>Low bridge<br /><span>clearances</span></h1>
-      <p className="start-description">Posted truck heights on a map — not a GPS. For the van, the box truck, the car with a mattress on the roof. Enter your vehicle height. Red means you don’t fit under the sign.</p>
+      <p className="start-description">Posted heights on a map — not a GPS.</p>
       <HeightForm
         showCommercial
         commercial={commercial}
@@ -24,17 +24,15 @@ export function StartScreen() {
           router.push(`/map?${params}`);
         }}
       />
-      <p className="height-tip">Measure full vehicle height, including anything on the roof. Covers vehicles up to 13′6″ — taller than that is an oversized load we don’t support yet.</p>
+      <p className="height-tip">Full height, including the roof. Up to 13′6″.</p>
     </section>
     <section className="start-guide" aria-label="How clearance warnings work">
       <div className="example-posting"><span>Low clearance</span><strong>8′ 11″</strong><span className="posting-arrow" aria-hidden="true">↕</span></div>
       <div className="guide-caption">
         <h2>One inch<br />makes a difference</h2>
-        <p>Enter your vehicle height. We mark the posted lows. No CDL software, no account — just whether the sign clears you.</p>
       </div>
     </section>
     <footer className="start-footer">
-      <span>Free · No account · Not a trucker GPS</span>
       <span>NYSDOT · CTDOT · NJDOT · OpenStreetMap</span>
       <span className="start-footer-disclaimer">
         Agency layers refresh weekly

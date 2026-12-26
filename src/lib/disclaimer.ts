@@ -18,4 +18,4 @@ export function mapPathDisclaimer(hasPath: boolean) {
 export const CLEARANCE_VERIFY_LINE = "Verify posted clearance at the sign.";
 
 export const FOOTER_DISCLAIMER =
-  "Do not rely on this website. Aggregated public agency and open data — may be inaccurate or outdated. Obey posted signs and do your own research.";
+  "Do not rely on this site. Data can be wrong or old. Obey posted signs.";
