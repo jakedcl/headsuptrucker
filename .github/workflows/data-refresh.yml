@@ -11,6 +11,11 @@ on:
         required: false
         type: boolean
         default: false
+      accept_drop:
+        description: 'One-time: accept a unique-structure drop over 2% (manual runs only)'
+        required: false
+        type: boolean
+        default: false
 
 concurrency:
   group: data-refresh
@@ -41,11 +46,14 @@ jobs:
 
       - name: Run data refresh pipeline
         id: pipeline
+        env:
+          # Only a manual run can set this; scheduled runs always keep the 2% guard.
+          ACCEPT_DROP: ${{ github.event_name == 'workflow_dispatch' && inputs.accept_drop && '--accept-drop' || '' }}
         run: |
           if [ "${{ github.event.inputs.skip_fetch }}" = "true" ]; then
-            npm run data:refresh:quick
+            npm run data:refresh:quick -- $ACCEPT_DROP
           else
-            npm run data:refresh
+            npm run data:refresh -- $ACCEPT_DROP
           fi
 
       - name: Write job summary

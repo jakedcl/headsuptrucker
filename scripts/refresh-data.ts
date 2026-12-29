@@ -4,6 +4,7 @@
  * Usage:
  *   npx tsx scripts/refresh-data.ts              # Full fetch + build + verify
  *   npx tsx scripts/refresh-data.ts --skip-fetch # Re-build from existing raw data
+ *   npx tsx scripts/refresh-data.ts --accept-drop # Accept a >2% unique-structure drop (one-time)
  */
 
 import { execFileSync } from "node:child_process";
@@ -58,6 +59,8 @@ const AUDIT_DIR = path.join(ROOT, "data", "audit");
 
 const args = process.argv.slice(2);
 const skipFetch = args.includes("--skip-fetch");
+// One-time manual override: skip only the unique-structure drop halt for this run.
+const acceptDrop = args.includes("--accept-drop");
 
 function runStep(name: string, scriptRelativePath: string) {
   console.log(`\n============================================================`);
@@ -177,7 +180,12 @@ async function main() {
     const prevCount = prevMeta.uniqueStructures;
     const nextCount = nextMeta.uniqueStructures;
     const dropRatio = (prevCount - nextCount) / prevCount;
-    if (dropRatio > 0.02) {
+    if (dropRatio > 0.02 && acceptDrop) {
+      console.warn(
+        `SAFETY OVERRIDE: --accept-drop passed; accepting unique-structure drop of ${(dropRatio * 100).toFixed(1)}% ` +
+          `(from ${prevCount} to ${nextCount}) for this run only.`,
+      );
+    } else if (dropRatio > 0.02) {
       throw new Error(
         `SAFETY HALT: Unique structures dropped by ${(dropRatio * 100).toFixed(1)}% ` +
           `(from ${prevCount} to ${nextCount}). Drops exceeding 2% indicate potential upstream API truncation.`,
