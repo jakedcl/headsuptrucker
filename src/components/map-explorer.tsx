@@ -152,6 +152,25 @@ function asLabel(value: Place | string) {
   return typeof value === "string" ? value : value.label;
 }
 
+/** Refresh on the minute so time-of-day truck rules update while the map stays open. */
+function useFacilityStatusClock(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const tick = () => setNow(new Date());
+    const msUntilNextMinute = 60_000 - (Date.now() % 60_000);
+    let intervalId: number | undefined;
+    const timeoutId = window.setTimeout(() => {
+      tick();
+      intervalId = window.setInterval(tick, 60_000);
+    }, msUntilNextMinute);
+    return () => {
+      window.clearTimeout(timeoutId);
+      if (intervalId !== undefined) window.clearInterval(intervalId);
+    };
+  }, []);
+  return now;
+}
+
 export function MapExplorer() {
   const params = useSearchParams();
   const height = parseHeightParam(params.get("height"));
@@ -192,6 +211,7 @@ export function MapExplorer() {
   const [crossingLimitsRaw, setCrossingLimitsRaw] = useState<import("geojson").FeatureCollection | null>(null);
   const [majorCrossingsData, setMajorCrossingsData] = useState<import("geojson").FeatureCollection | null>(null);
   const [facilitiesRaw, setFacilitiesRaw] = useState<import("geojson").FeatureCollection | null>(null);
+  const facilityStatusNow = useFacilityStatusClock();
   const [selectedFacilityId, setSelectedFacilityId] = useState<string | null>(params.get("facility"));
   const [widthDraft, setWidthDraft] = useState(() => params.get("width") || "");
   const [weightDraft, setWeightDraft] = useState(() => params.get("weight") || "");
@@ -356,13 +376,17 @@ export function MapExplorer() {
 
   const facilitiesData = useMemo(() => {
     if (!facilitiesRaw || height == null) return null;
-    return annotateFacilities(facilitiesRaw, {
-      heightInches: height,
-      widthInches: vehicle.widthInches,
-      weightTons: vehicle.weightTons,
-      commercial: vehicle.commercial,
-    });
-  }, [facilitiesRaw, height, vehicle.widthInches, vehicle.weightTons, vehicle.commercial]);
+    return annotateFacilities(
+      facilitiesRaw,
+      {
+        heightInches: height,
+        widthInches: vehicle.widthInches,
+        weightTons: vehicle.weightTons,
+        commercial: vehicle.commercial,
+      },
+      { now: facilityStatusNow },
+    );
+  }, [facilitiesRaw, height, vehicle.widthInches, vehicle.weightTons, vehicle.commercial, facilityStatusNow]);
 
   const selectedFacility = useMemo(() => {
     if (!selectedFacilityId || !facilitiesRaw) return null;
@@ -371,13 +395,17 @@ export function MapExplorer() {
 
   const selectedFacilityEval = useMemo(() => {
     if (!selectedFacility || height == null) return null;
-    return evaluateFacilityProps((selectedFacility.properties || {}) as Record<string, unknown>, {
-      heightInches: height,
-      widthInches: vehicle.widthInches,
-      weightTons: vehicle.weightTons,
-      commercial: vehicle.commercial,
-    });
-  }, [selectedFacility, height, vehicle]);
+    return evaluateFacilityProps(
+      (selectedFacility.properties || {}) as Record<string, unknown>,
+      {
+        heightInches: height,
+        widthInches: vehicle.widthInches,
+        weightTons: vehicle.weightTons,
+        commercial: vehicle.commercial,
+      },
+      { now: facilityStatusNow },
+    );
+  }, [selectedFacility, height, vehicle, facilityStatusNow]);
 
   const postedLoadData = useMemo(() => {
     if (!postedLoadRaw) return null;
@@ -408,11 +436,12 @@ export function MapExplorer() {
             },
             vehicle,
             typeof f.properties?.widthInches === "number" ? f.properties.widthInches : null,
+            facilityStatusNow,
           ),
         },
       })),
     };
-  }, [crossingLimitsRaw, vehicle]);
+  }, [crossingLimitsRaw, vehicle, facilityStatusNow]);
 
   const activeAwareness: AwarenessLayers = {
     ...awareness,
