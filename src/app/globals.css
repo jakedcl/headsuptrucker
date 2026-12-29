@@ -23,6 +23,7 @@
 *{box-sizing:border-box}
 body{
   margin:0;
+  min-height:100dvh;
   background:
     radial-gradient(circle at 12% 8%,#ffffff55 0 1px,transparent 1.5px),
     radial-gradient(circle at 72% 18%,#0000000d 0 1px,transparent 1.5px),
@@ -93,13 +94,15 @@ h1,h2,p{margin-top:0}
   grid-template-columns:1fr 1fr;
   padding:56px 6vw 0;
   column-gap:7vw;
+  min-height:calc(100dvh - var(--header-total));
+  grid-template-rows:1fr auto;
 }
 .start-main{padding-bottom:40px}
 .eyebrow{margin-bottom:18px}
 .start-main h1,.methodology h1{
   font-family:var(--font-sign);
   font-weight:900;
-  font-size:clamp(56px,7.2vw,104px);
+  font-size:clamp(60px,8vw,118px);
   line-height:.9;
   letter-spacing:-1.4px;
   margin:0 0 22px;
@@ -669,9 +672,9 @@ h1,h2,p{margin-top:0}
   .site-header nav{gap:12px;font-size:12px;font-weight:800}
   .nav-full,.site-header nav a>span[aria-hidden]{display:none}
   .nav-short{display:inline}
-  .start-screen{display:flex;flex-direction:column;padding:20px 16px 0}
+  .start-screen{display:flex;flex-direction:column;padding:20px 16px 0;min-height:calc(100dvh - var(--header-total))}
   .start-main{padding-bottom:16px}
-  .start-main h1{font-size:40px;line-height:.92;letter-spacing:-1px;margin-bottom:12px}
+  .start-main h1{font-size:clamp(46px,13vw,64px);line-height:.92;letter-spacing:-1px;margin-bottom:12px}
   .start-main h1>span{box-shadow:4px 4px 0 var(--ink)}
   .start-main .eyebrow{font-size:10px;letter-spacing:1.4px;margin-bottom:10px}
   .start-description{font-size:15px;line-height:1.45;margin-bottom:16px}
@@ -687,7 +690,7 @@ h1,h2,p{margin-top:0}
   .example-posting strong{font-size:64px}
   .posting-arrow{font-size:48px;margin-left:6px}
   .guide-caption h2{font-size:24px;margin:0}
-  .start-footer{flex-direction:column;gap:6px;font-size:10px;padding:14px 0 20px}
+  .start-footer{flex-direction:column;gap:6px;font-size:10px;padding:14px 0 20px;margin-top:auto}
   .explorer{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr);grid-template-areas:"map";position:relative;overflow:hidden;--sheet-h:auto}
   .explorer.sheet-expanded{--sheet-h:calc(100% - 12px)}
   .map-area{grid-area:map;order:0;height:auto;min-width:0;min-height:0;border-bottom:0}
@@ -880,7 +883,7 @@ h1,h2,p{margin-top:0}
   .loading-message{padding:24px 16px}
 }
 @media(max-width:390px){
-  .start-main h1{font-size:34px}
+  .start-main h1{font-size:44px}
   .height-inputs input{height:48px;font-size:26px}
   .brand{font-size:18px}
 }

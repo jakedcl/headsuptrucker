@@ -24,7 +24,7 @@ export function StartScreen() {
           router.push(`/map?${params}`);
         }}
       />
-      <p className="height-tip">Full height, including the roof. Up to 13′6″.</p>
+      <p className="height-tip">Measure to the highest point. Up to 13′6″.</p>
     </section>
     <section className="start-guide" aria-label="How clearance warnings work">
       <div className="example-posting"><span>Low clearance</span><strong>8′ 11″</strong><span className="posting-arrow" aria-hidden="true">↕</span></div>
