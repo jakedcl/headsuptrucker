@@ -1,5 +1,6 @@
 import {
   evaluateFacility,
+  type EvaluateFacilityOptions,
   type FacilityLimits,
   type FacilityEvaluation,
   type VehicleForStatus,
@@ -40,12 +41,13 @@ function bool(value: unknown): boolean {
 export function annotateFacilities(
   collection: import("geojson").FeatureCollection,
   vehicle: VehicleForStatus,
+  options?: EvaluateFacilityOptions,
 ): import("geojson").FeatureCollection {
   return {
     type: "FeatureCollection",
     features: collection.features.map(feature => {
       const limits = toFacilityLimits((feature.properties || {}) as Record<string, unknown>);
-      const evaluation = evaluateFacility(limits, vehicle);
+      const evaluation = evaluateFacility(limits, vehicle, options);
       return {
         ...feature,
         properties: {
@@ -62,6 +64,7 @@ export function annotateFacilities(
 export function evaluateFacilityProps(
   props: Record<string, unknown>,
   vehicle: VehicleForStatus,
+  options?: EvaluateFacilityOptions,
 ): FacilityEvaluation {
-  return evaluateFacility(toFacilityLimits(props), vehicle);
+  return evaluateFacility(toFacilityLimits(props), vehicle, options);
 }

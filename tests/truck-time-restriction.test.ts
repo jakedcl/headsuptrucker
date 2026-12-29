@@ -18,6 +18,14 @@ const street34: FacilityLimits = {
 
 const noonNy = new Date("2026-12-03T17:00:00.000Z"); // 12:00pm America/New_York (EST)
 const morningNy = new Date("2026-12-03T15:30:00.000Z"); // 10:30am NY
+const beforeBanNy = new Date("2026-12-03T15:59:00.000Z"); // 10:59am NY
+const banStartNy = new Date("2026-12-03T16:00:00.000Z"); // 11:00am NY
+const commercial34th = {
+  heightInches: 120,
+  widthInches: null,
+  weightTons: null,
+  commercial: true,
+} as const;
 
 test("NYCDOT 34th St through-truck window parses from posted text", () => {
   const window = resolveTruckTimeWindow({ restrictionNote: street34.restrictionNote });
@@ -38,6 +46,30 @@ test("commercial vehicle on 34th St is blocked during posted hours", () => {
   assert.equal(during.status, "danger");
   assert.ok(during.reasons.some(r => r.label === "Through trucks" && r.status === "danger"));
   assert.notEqual(during.summary, "Looks OK for what we know");
+});
+
+test("34th St through-truck status flips from caution to danger at 11:00am", () => {
+  const window = resolveTruckTimeWindow(street34)!;
+  assert.equal(isTimeRestrictionActive(window, beforeBanNy), false);
+  assert.equal(isTimeRestrictionActive(window, banStartNy), true);
+  const before = evaluateFacility(street34, commercial34th, { now: beforeBanNy });
+  const atStart = evaluateFacility(street34, commercial34th, { now: banStartNy });
+  assert.equal(before.status, "caution");
+  assert.equal(atStart.status, "danger");
+  const beforeCrossing = crossingLimitConflict(
+    { noThroughTrucksDaytime: true, restrictionText: street34.restrictionNote },
+    { commercial: true, widthInches: null },
+    null,
+    beforeBanNy,
+  );
+  const atStartCrossing = crossingLimitConflict(
+    { noThroughTrucksDaytime: true, restrictionText: street34.restrictionNote },
+    { commercial: true, widthInches: null },
+    null,
+    banStartNy,
+  );
+  assert.equal(beforeCrossing, "caution");
+  assert.equal(atStartCrossing, "danger");
 });
 
 test("commercial vehicle on 34th St shows hours outside the ban", () => {
