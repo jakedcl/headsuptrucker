@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import Image from "next/image";
 import { HeightForm } from "./height-form";
 import { FOOTER_DISCLAIMER } from "@/lib/disclaimer";
 import metadata from "../../public/data/metadata.json";
@@ -34,6 +35,9 @@ export function StartScreen() {
     </section>
     <footer className="start-footer">
       <span>NYSDOT · CTDOT · NJDOT · OpenStreetMap</span>
+      <a className="footer-mark" href="https://dcldev.com" target="_blank" rel="noopener noreferrer" aria-label="Site by DCL Dev">
+        <Image src="/by-dcldev.png" alt="" width={70} height={50} />
+      </a>
       <span className="start-footer-disclaimer">
         Agency layers refresh weekly
         {stateRefreshLine ? ` (${stateRefreshLine}).` : ` (latest snapshot ${metadata.retrievedAt.slice(0, 10)}).`}{" "}
